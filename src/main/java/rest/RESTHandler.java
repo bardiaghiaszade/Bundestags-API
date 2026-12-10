@@ -1,7 +1,16 @@
 package rest;
 
+import data.SpeakerImpl;
+import data.SpeechImpl;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
+import io.javalin.openapi.HttpMethod;
+import io.javalin.openapi.OpenApi;
+import io.javalin.openapi.OpenApiContent;
+import io.javalin.openapi.OpenApiParam;
+import io.javalin.openapi.OpenApiResponse;
+import io.javalin.openapi.plugin.OpenApiPlugin;
+import io.javalin.openapi.plugin.swagger.SwaggerPlugin;
 import org.bson.Document;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -14,6 +23,8 @@ import java.util.List;
 /**
  * Stellt die Reden und Abgeordneten des Bundestages als REST-API bereit.
  * Alle Antworten sind im JSON-Format.
+ * Die Beschreibung der Schnittstelle (OpenAPI) gibt es unter /openapi,
+ * die Weboberfläche (Swagger) unter /swagger.
  */
 public class RESTHandler {
 
@@ -31,7 +42,15 @@ public class RESTHandler {
      * Der Server wird hier noch nicht gestartet (praktisch für Tests).
      */
     public Javalin createApp() {
-        Javalin app = Javalin.create();
+        Javalin app = Javalin.create(config -> {
+            // Erzeugt die OpenAPI-Beschreibung unter /openapi
+            config.registerPlugin(new OpenApiPlugin(pluginConfig ->
+                    pluginConfig.withDefinitionConfiguration((version, definition) ->
+                            definition.withOpenApiInfo(info -> info.setTitle("Bundestags-API")))));
+            // Zeigt die Weboberfläche unter /swagger
+            config.registerPlugin(new SwaggerPlugin());
+        });
+
         app.get("/speakers", this::getSpeakers);
         app.get("/speakers/{id}", this::getSpeaker);
         app.get("/speeches", this::getSpeeches);
@@ -49,7 +68,18 @@ public class RESTHandler {
     /**
      * Gibt alle Abgeordneten zurück. Optional filtern nach Partei, Name und Wahlperiode.
      */
-    private void getSpeakers(Context ctx) {
+    @OpenApi(
+            path = "/speakers",
+            methods = HttpMethod.GET,
+            summary = "Alle Abgeordneten, optional gefiltert",
+            queryParams = {
+                    @OpenApiParam(name = "party"),
+                    @OpenApiParam(name = "name"),
+                    @OpenApiParam(name = "period", type = Integer.class)
+            },
+            responses = @OpenApiResponse(status = "200", content = @OpenApiContent(from = SpeakerImpl[].class))
+    )
+    public void getSpeakers(Context ctx) {
         String party = ctx.queryParam("party");
         String name = ctx.queryParam("name");
         Integer period = ctx.queryParamAsClass("period", Integer.class).allowNullable().get();
@@ -73,7 +103,17 @@ public class RESTHandler {
     /**
      * Gibt einen einzelnen Abgeordneten über seine ID zurück.
      */
-    private void getSpeaker(Context ctx) {
+    @OpenApi(
+            path = "/speakers/{id}",
+            methods = HttpMethod.GET,
+            summary = "Ein Abgeordneter über seine ID",
+            pathParams = @OpenApiParam(name = "id"),
+            responses = {
+                    @OpenApiResponse(status = "200", content = @OpenApiContent(from = SpeakerImpl.class)),
+                    @OpenApiResponse(status = "404")
+            }
+    )
+    public void getSpeaker(Context ctx) {
         String id = ctx.pathParam("id");
         for (Speaker speaker : loadSpeakers()) {
             if (speaker.getID().equals(id)) {
@@ -87,7 +127,18 @@ public class RESTHandler {
     /**
      * Gibt alle Reden zurück. Optional filtern nach Abgeordnetem, Wahlperiode und Text.
      */
-    private void getSpeeches(Context ctx) {
+    @OpenApi(
+            path = "/speeches",
+            methods = HttpMethod.GET,
+            summary = "Alle Reden, optional gefiltert",
+            queryParams = {
+                    @OpenApiParam(name = "speakerId"),
+                    @OpenApiParam(name = "period", type = Integer.class),
+                    @OpenApiParam(name = "q")
+            },
+            responses = @OpenApiResponse(status = "200", content = @OpenApiContent(from = SpeechImpl[].class))
+    )
+    public void getSpeeches(Context ctx) {
         String speakerId = ctx.queryParam("speakerId");
         String text = ctx.queryParam("q");
         Integer period = ctx.queryParamAsClass("period", Integer.class).allowNullable().get();
@@ -112,7 +163,17 @@ public class RESTHandler {
     /**
      * Gibt eine einzelne Rede über ihre ID zurück.
      */
-    private void getSpeech(Context ctx) {
+    @OpenApi(
+            path = "/speeches/{id}",
+            methods = HttpMethod.GET,
+            summary = "Eine Rede über ihre ID",
+            pathParams = @OpenApiParam(name = "id"),
+            responses = {
+                    @OpenApiResponse(status = "200", content = @OpenApiContent(from = SpeechImpl.class)),
+                    @OpenApiResponse(status = "404")
+            }
+    )
+    public void getSpeech(Context ctx) {
         String id = ctx.pathParam("id");
         for (Speech speech : loadSpeeches()) {
             if (speech.getID().equals(id)) {
