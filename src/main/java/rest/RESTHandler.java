@@ -2,8 +2,11 @@ package rest;
 
 import data.SpeakerImpl;
 import data.SpeechImpl;
+
 import io.javalin.Javalin;
+import io.javalin.http.BadRequestResponse;
 import io.javalin.http.Context;
+import io.javalin.http.HttpStatus;
 import io.javalin.openapi.HttpMethod;
 import io.javalin.openapi.OpenApi;
 import io.javalin.openapi.OpenApiContent;
@@ -11,6 +14,7 @@ import io.javalin.openapi.OpenApiParam;
 import io.javalin.openapi.OpenApiResponse;
 import io.javalin.openapi.plugin.OpenApiPlugin;
 import io.javalin.openapi.plugin.swagger.SwaggerPlugin;
+
 import org.bson.Document;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -22,8 +26,7 @@ import java.util.List;
 
 /**
  * Stellt die Reden und Abgeordneten des Bundestages als REST-API bereit.
- * Alle Antworten sind im JSON-Format.
- * Die Beschreibung der Schnittstelle (OpenAPI) gibt es unter /openapi,
+ * Die Antworten sind JSON. Die OpenAPI-Beschreibung gibt es unter /openapi,
  * die Weboberfläche (Swagger) unter /swagger.
  */
 public class RESTHandler {
@@ -38,35 +41,24 @@ public class RESTHandler {
     }
 
     /**
-     * Baut den Webserver und legt alle Routen fest.
-     * Der Server wird hier noch nicht gestartet (praktisch für Tests).
+     * Legt die Routen fest und startet den Webserver auf dem Port.
      */
-    public Javalin createApp() {
-        Javalin app = Javalin.create(config -> {
-            // Erzeugt die OpenAPI-Beschreibung unter /openapi
-            config.registerPlugin(new OpenApiPlugin(pluginConfig ->
-                    pluginConfig.withDefinitionConfiguration((version, definition) ->
-                            definition.withOpenApiInfo(info -> info.setTitle("Bundestags-API")))));
-            // Zeigt die Weboberfläche unter /swagger
+    public Javalin start(int port) {
+        return Javalin.create(config -> {
+            config.registerPlugin(new OpenApiPlugin(openApi ->
+                    openApi.withDefinitionConfiguration((version, definition) ->
+                            definition.info(info -> info.title("Bundestags-API")))));
             config.registerPlugin(new SwaggerPlugin());
-        });
 
-        app.get("/speakers", this::getSpeakers);
-        app.get("/speakers/{id}", this::getSpeaker);
-        app.get("/speeches", this::getSpeeches);
-        app.get("/speeches/{id}", this::getSpeech);
-        return app;
+            config.routes.get("/speakers", this::getSpeakers);
+            config.routes.get("/speakers/{id}", this::getSpeaker);
+            config.routes.get("/speeches", this::getSpeeches);
+            config.routes.get("/speeches/{id}", this::getSpeech);
+        }).start(port);
     }
 
     /**
-     * Startet den Webserver auf dem angegebenen Port.
-     */
-    public void start(int port) {
-        createApp().start(port);
-    }
-
-    /**
-     * Gibt alle Abgeordneten zurück. Optional filtern nach Partei, Name und Wahlperiode.
+     * Alle Abgeordneten. Optional filtern nach Partei, Name und Wahlperiode.
      */
     @OpenApi(
             path = "/speakers",
@@ -82,7 +74,7 @@ public class RESTHandler {
     public void getSpeakers(Context ctx) {
         String party = ctx.queryParam("party");
         String name = ctx.queryParam("name");
-        Integer period = ctx.queryParamAsClass("period", Integer.class).allowNullable().get();
+        Integer period = readPeriod(ctx);
 
         JSONArray result = new JSONArray();
         for (Speaker speaker : loadSpeakers()) {
@@ -97,11 +89,11 @@ public class RESTHandler {
             }
             result.put(speaker.toJSON());
         }
-        sendJson(ctx, result.toString());
+        ctx.json(result.toString());
     }
 
     /**
-     * Gibt einen einzelnen Abgeordneten über seine ID zurück.
+     * Ein Abgeordneter über seine ID.
      */
     @OpenApi(
             path = "/speakers/{id}",
@@ -117,15 +109,15 @@ public class RESTHandler {
         String id = ctx.pathParam("id");
         for (Speaker speaker : loadSpeakers()) {
             if (speaker.getID().equals(id)) {
-                sendJson(ctx, speaker.toJSON().toString());
+                ctx.json(speaker.toJSON().toString());
                 return;
             }
         }
-        sendNotFound(ctx, "Abgeordneter nicht gefunden");
+        notFound(ctx, "Abgeordneter nicht gefunden");
     }
 
     /**
-     * Gibt alle Reden zurück. Optional filtern nach Abgeordnetem, Wahlperiode und Text.
+     * Alle Reden. Optional filtern nach Abgeordnetem, Wahlperiode und Text.
      */
     @OpenApi(
             path = "/speeches",
@@ -141,7 +133,7 @@ public class RESTHandler {
     public void getSpeeches(Context ctx) {
         String speakerId = ctx.queryParam("speakerId");
         String text = ctx.queryParam("q");
-        Integer period = ctx.queryParamAsClass("period", Integer.class).allowNullable().get();
+        Integer period = readPeriod(ctx);
 
         JSONArray result = new JSONArray();
         for (Speech speech : loadSpeeches()) {
@@ -157,11 +149,11 @@ public class RESTHandler {
             }
             result.put(speech.toJSON());
         }
-        sendJson(ctx, result.toString());
+        ctx.json(result.toString());
     }
 
     /**
-     * Gibt eine einzelne Rede über ihre ID zurück.
+     * Eine Rede über ihre ID.
      */
     @OpenApi(
             path = "/speeches/{id}",
@@ -177,11 +169,11 @@ public class RESTHandler {
         String id = ctx.pathParam("id");
         for (Speech speech : loadSpeeches()) {
             if (speech.getID().equals(id)) {
-                sendJson(ctx, speech.toJSON().toString());
+                ctx.json(speech.toJSON().toString());
                 return;
             }
         }
-        sendNotFound(ctx, "Rede nicht gefunden");
+        notFound(ctx, "Rede nicht gefunden");
     }
 
     /**
@@ -199,6 +191,22 @@ public class RESTHandler {
     }
 
     /**
+     * Liest die Wahlperiode aus der URL. Gibt null zurück, wenn sie fehlt.
+     * Wenn es keine Zahl ist, kommt der Fehler 400.
+     */
+    private Integer readPeriod(Context ctx) {
+        String text = ctx.queryParam("period");
+        if (text == null) {
+            return null;
+        }
+        try {
+            return Integer.valueOf(text);
+        } catch (NumberFormatException e) {
+            throw new BadRequestResponse("period muss eine Zahl sein");
+        }
+    }
+
+    /**
      * Prüft, ob ein Text einen Suchbegriff enthält (Groß- und Kleinschreibung egal).
      */
     private boolean contains(String text, String part) {
@@ -206,17 +214,10 @@ public class RESTHandler {
     }
 
     /**
-     * Schickt einen Text als JSON zurück.
+     * Antwortet mit dem Fehler 404 und einer kurzen JSON-Nachricht.
      */
-    private void sendJson(Context ctx, String json) {
-        ctx.contentType("application/json").result(json);
-    }
-
-    /**
-     * Schickt den Fehler 404 mit einer kurzen JSON-Nachricht zurück.
-     */
-    private void sendNotFound(Context ctx, String message) {
-        ctx.status(404);
-        sendJson(ctx, new JSONObject().put("error", message).toString());
+    private void notFound(Context ctx, String message) {
+        ctx.status(HttpStatus.NOT_FOUND);
+        ctx.json(new JSONObject().put("error", message).toString());
     }
 }
