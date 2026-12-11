@@ -57,8 +57,8 @@ class SpeakerImplTest {
         JSONObject json = speaker.toJSON();
 
         assertEquals("1", json.getString("id"));
-        assertEquals("Vorname", json.getString("name"));
-        assertEquals("Nachname", json.getString("firstName"));
+        assertEquals("Nachname", json.getString("name"));
+        assertEquals("Vorname", json.getString("firstName"));
         assertEquals("SPD", json.getString("party"));
         assertEquals("1990-08-16", json.getString("birthday"));
         assertEquals(2, json.getJSONArray("periods").length());
