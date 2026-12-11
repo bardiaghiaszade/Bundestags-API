@@ -1,0 +1,7 @@
+Please enter a MongoDB connection string (Default: mongodb://localhost/): 
+
+
+mongodb://user_r@mongodb.ppr.lehre.texttechnologylab.org:27020/Uebung4?authSource=Uebung4
+
+
+Enter password: ************************
