@@ -50,6 +50,10 @@ public class RESTHandler {
                             definition.info(info -> info.title("Bundestags-API")))));
             config.registerPlugin(new SwaggerPlugin());
 
+
+            config.routes.get("/", ctx -> ctx.redirect("/swagger"));
+
+
             config.routes.get("/speakers", this::getSpeakers);
             config.routes.get("/speakers/{id}", this::getSpeaker);
             config.routes.get("/speeches", this::getSpeeches);
