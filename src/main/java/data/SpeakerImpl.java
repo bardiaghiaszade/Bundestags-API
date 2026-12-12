@@ -27,6 +27,9 @@ public class SpeakerImpl implements Speaker {
     private final String party;
     private final Set<Integer> periods;
     private final List<Speech> speeches = new ArrayList<>();
+    // aus Datenbank !!
+    private String birthplace;
+    private String anredeTitle;
 
     /**
      * Erstellt einen neuen Abgeordneten.
@@ -51,6 +54,30 @@ public class SpeakerImpl implements Speaker {
     public void addSpeech(Speech speech) {
         speeches.add(speech);
     }
+
+
+    /**
+     * Gibt den Geburtsort zurück (nicht im Interface, nur in unserer Klasse).
+     */
+    public String getBirthplace() {
+        return birthplace;
+    }
+
+    public void setBirthplace(String birthplace) {
+        this.birthplace = birthplace;
+    }
+
+    /**
+     * Gibt den Anrede-Titel zurück (nicht im Interface, nur in unserer Klasse).
+     */
+    public String getAnredeTitle() {
+        return anredeTitle;
+    }
+
+    public void setAnredeTitle(String anredeTitle) {
+        this.anredeTitle = anredeTitle;
+    }
+
 
     @Override
     public String getID() {
@@ -119,6 +146,8 @@ public class SpeakerImpl implements Speaker {
         json.put("academicTitle", academicTitle);
         json.put("party", party);
         json.put("periods", new JSONArray(periods));
+        json.put("birthplace", birthplace);
+        json.put("anredeTitle", anredeTitle);
 
         JSONArray speechIds = new JSONArray();
         for (Speech speech : speeches) {

@@ -71,6 +71,25 @@ class SpeechImplTest {
     }
 
     @Test
+    @DisplayName("Ein Abgeordneter nur mit ID: kein speakerName im JSON")
+    void testToJsonSpeakerWithOnlyId() {
+        SpeakerImpl onlyId = new SpeakerImpl("2", null, null, null, null, null, null, null, Set.of());
+        SpeechImpl other = new SpeechImpl("11", "Text", onlyId, 20, null, 6);
+        JSONObject json = other.toJSON();
+
+        assertEquals("2", json.getString("speakerId"));
+        assertFalse(json.has("speakerName"));
+    }
+
+    @Test
+    @DisplayName("toJSON enthält den Tagesordnungspunkt")
+    void testToJsonAgendaItem() {
+        speech.setTop("Einzelplan 06");
+
+        assertEquals("Einzelplan 06", speech.toJSON().getString("top"));
+    }
+
+    @Test
     @DisplayName("compareTo vergleicht über die ID")
     void testCompareTo() {
         SpeechImpl other = new SpeechImpl("11", "Text", null, 20, null, 6);

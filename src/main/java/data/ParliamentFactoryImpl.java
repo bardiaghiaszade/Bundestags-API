@@ -5,8 +5,6 @@ import org.texttechnologylab.data.ParliamentFactory;
 import org.texttechnologylab.data.Speaker;
 import org.texttechnologylab.data.Speech;
 
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
@@ -14,75 +12,71 @@ import java.util.Set;
 
 /**
  * Baut aus einem Datenbank-Eintrag ein Speaker- oder Speech-Objekt.
- * Die Feldnamen im Eintrag heißen wie die Methoden in den Interfaces
- * (zum Beispiel getFirstName -> "firstName").
  */
 public class ParliamentFactoryImpl implements ParliamentFactory {
 
     // Felder eines Abgeordneten
     private static final String SPEAKER_NAME = "name";
-    private static final String SPEAKER_FIRST_NAME = "firstName";
-    private static final String SPEAKER_PROFESSION = "profession";
-    private static final String SPEAKER_BIRTHDAY = "birthday";
-    private static final String SPEAKER_DEATH = "dateofDeath";
-    private static final String SPEAKER_TITLE = "academicTitle";
-    private static final String SPEAKER_PARTY = "party";
-    private static final String SPEAKER_PERIODS = "periods";
+    private static final String SPEAKER_FIRST_NAME = "vorname";
+    private static final String SPEAKER_PROFESSION = "beruf";
+    private static final String SPEAKER_BIRTHDAY = "geburtstag";
+    private static final String SPEAKER_TITLE = "akademischer_titel";
+    private static final String SPEAKER_PARTY = "partei";
+    private static final String SPEAKER_PERIODS = "perioden";
+    private static final String SPEAKER_BIRTHPLACE = "geburtsort";
+    private static final String SPEAKER_ANREDE_TITLE = "anrede_titel";
 
     // Felder einer Rede
-    private static final String SPEECH_TEXT = "text";
+    private static final String SPEECH_TEXT = "content";
     private static final String SPEECH_SPEAKER = "speaker";
     private static final String SPEECH_PERIOD = "wp";
-    private static final String SPEECH_DATE = "date";
-    private static final String SPEECH_PROTOCOL = "protocolID";
+    private static final String SPEECH_DATE = "datum";
+    private static final String SPEECH_PROTOCOL = "protocolid";
+    private static final String SPEECH_TOP = "top";
 
     /**
      * Erstellt einen Abgeordneten aus einem Datenbank-Eintrag.
+     * Ein Sterbedatum gibt es in den Einträgen nicht, deshalb ist es immer null.
      */
     @Override
     public Speaker getSpeaker(Document bsonDocument) {
-        return new SpeakerImpl(
-                readId(bsonDocument),
+        SpeakerImpl speaker = new SpeakerImpl(
+                readString(bsonDocument, "_id"),
                 readString(bsonDocument, SPEAKER_NAME),
                 readString(bsonDocument, SPEAKER_FIRST_NAME),
                 readString(bsonDocument, SPEAKER_PROFESSION),
                 readDate(bsonDocument, SPEAKER_BIRTHDAY),
-                readDate(bsonDocument, SPEAKER_DEATH),
+                null,
                 readString(bsonDocument, SPEAKER_TITLE),
                 readString(bsonDocument, SPEAKER_PARTY),
                 readPeriods(bsonDocument, SPEAKER_PERIODS));
+        speaker.setBirthplace(readString(bsonDocument, SPEAKER_BIRTHPLACE));
+        speaker.setAnredeTitle(readString(bsonDocument, SPEAKER_ANREDE_TITLE));
+        return speaker;
     }
 
     /**
      * Erstellt eine Rede aus einem Datenbank-Eintrag.
-     * Wir nehmen an, dass der Abgeordnete als eigener Eintrag in der Rede steckt.
+     * In der Rede steht nur die ID des Abgeordneten. Darum bekommt die Rede
+     * einen Abgeordneten, der nur eine ID hat. Alle anderen Daten sind leer.
      */
     @Override
     public Speech getSpeech(Document bsonDocument) {
         Speaker speaker = null;
-        Object speakerEntry = bsonDocument.get(SPEECH_SPEAKER);
-        if (speakerEntry instanceof Document speakerDocument) {
-            speaker = getSpeaker(speakerDocument);
+        String speakerId = readString(bsonDocument, SPEECH_SPEAKER);
+        if (speakerId != null) {
+            speaker = new SpeakerImpl(speakerId, null, null, null, null, null, null, null, new HashSet<>());
         }
 
-        return new SpeechImpl(
-                readId(bsonDocument),
+        SpeechImpl speech = new SpeechImpl(
+                readString(bsonDocument, "_id"),
                 readString(bsonDocument, SPEECH_TEXT),
                 speaker,
                 readInt(bsonDocument, SPEECH_PERIOD),
                 readDate(bsonDocument, SPEECH_DATE),
                 readInt(bsonDocument, SPEECH_PROTOCOL));
-    }
-
-    /**
-     * Liest die ID. MongoDB nennt sie "_id", manchmal gibt es auch ein Feld "id".
-     */
-    private String readId(Document document) {
-        Object value = document.get("id");
-        if (value == null) {
-            value = document.get("_id");
-        }
-        return value == null ? null : value.toString();
+        speech.setTop(readString(bsonDocument, SPEECH_TOP));
+        return speech;
     }
 
     /**
@@ -102,22 +96,11 @@ public class ParliamentFactoryImpl implements ParliamentFactory {
     }
 
     /**
-     * Liest ein Datum. Die Datenbank speichert es als Datum oder als Text (yyyy-MM-dd).
-     * Gibt null zurück, wenn es kein Datum gibt.
+     * Liest ein Datum. Gibt null zurück, wenn es kein Datum gibt.
      */
     private Date readDate(Document document, String key) {
         Object value = document.get(key);
-        if (value instanceof Date date) {
-            return date;
-        }
-        if (value instanceof String text) {
-            try {
-                return new SimpleDateFormat("yyyy-MM-dd").parse(text);
-            } catch (ParseException e) {
-                return null;
-            }
-        }
-        return null;
+        return value instanceof Date date ? date : null;
     }
 
     /**

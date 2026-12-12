@@ -71,6 +71,27 @@ class SpeakerImplTest {
     }
 
     @Test
+    @DisplayName("Geburtsort und Anrede-Titel können gesetzt werden")
+    void testExtraFields() {
+        speaker.setBirthplace("Ort");
+        speaker.setAnredeTitle("Herr");
+
+        assertEquals("Ort", speaker.getBirthplace());
+        assertEquals("Herr", speaker.getAnredeTitle());
+    }
+
+    @Test
+    @DisplayName("toJSON enthält Geburtsort und Anrede-Titel")
+    void testToJsonExtraFields() {
+        speaker.setBirthplace("Ort");
+        speaker.setAnredeTitle("Herr");
+        JSONObject json = speaker.toJSON();
+
+        assertEquals("Ort", json.getString("birthplace"));
+        assertEquals("Herr", json.getString("anredeTitle"));
+    }
+    
+    @Test
     @DisplayName("toJSON schreibt von den Reden nur die IDs")
     void testToJsonSpeechIds() {
         JSONArray speechIds = speaker.toJSON().getJSONArray("speeches");

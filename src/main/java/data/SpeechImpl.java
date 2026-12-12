@@ -20,6 +20,7 @@ public class SpeechImpl implements Speech {
     private final int wahlperiode;
     private final Date date;
     private final int protocolId;
+    private String top;
 
     /**
      * Erstellt eine neue Rede.
@@ -32,6 +33,17 @@ public class SpeechImpl implements Speech {
         this.wahlperiode = wahlperiode;
         this.date = date;
         this.protocolId = protocolId;
+    }
+
+    /**
+     * Gibt top zurück (nicht im Interface, nur in unserer Klasse).
+     */
+    public String getTop() {
+        return top;
+    }
+
+    public void setTop(String top) {
+        this.top = top;
     }
 
     @Override
@@ -77,10 +89,15 @@ public class SpeechImpl implements Speech {
         json.put("wahlperiode", wahlperiode);
         json.put("date", date == null ? null : new SimpleDateFormat("yyyy-MM-dd").format(date));
         json.put("protocolId", protocolId);
+        json.put("top", top);
+
         if (speaker != null) {
             json.put("speakerId", speaker.getID());
-            json.put("speakerName", speaker.getFirstName() + " " + speaker.getName());
+            if (speaker.getName() != null) {
+                json.put("speakerName", speaker.getFirstName() + " " + speaker.getName());
+            }
         }
+
         return json;
     }
 
