@@ -28,6 +28,7 @@ import java.util.List;
  * Stellt die Reden und Abgeordneten des Bundestages als REST-API bereit.
  * Die Antworten sind JSON. Die OpenAPI-Beschreibung gibt es unter /openapi,
  * die Weboberfläche (Swagger) unter /swagger.
+ * und main page ( / ) ist mit /swagger verbunden
  */
 public class RESTHandler {
 
@@ -61,6 +62,12 @@ public class RESTHandler {
         }).start(port);
     }
 
+
+    //Abgeordneter ----------------------------------------------------------------------------------------------------
+
+    //QueryParam: Um eine Liste von Abgeordneten zu filtern
+    //PathParam: Um einen bestimmten Abgeordneten mit seiner ID zu rufen
+
     /**
      * Alle Abgeordneten. Optional filtern nach Partei, Name und Wahlperiode.
      */
@@ -75,6 +82,15 @@ public class RESTHandler {
             },
             responses = @OpenApiResponse(status = "200", content = @OpenApiContent(from = SpeakerImpl[].class))
     )
+
+    /**
+     * Alle Abgeordneten(leere Abfrage = alles)
+     */
+    private List<Speaker> loadSpeakers() {
+        return service.getSpeakers(new Document(), new Document(), new Document());
+    }
+
+
     public void getSpeakers(Context ctx) {
         String party = ctx.queryParam("party");
         String name = ctx.queryParam("name");
@@ -97,7 +113,7 @@ public class RESTHandler {
     }
 
     /**
-     * Ein Abgeordneter über seine ID.
+     * Ein Abgeordneter
      */
     @OpenApi(
             path = "/speakers/{id}",
@@ -120,6 +136,12 @@ public class RESTHandler {
         notFound(ctx, "Abgeordneter nicht gefunden");
     }
 
+
+    //Rede --------------------------------------------------------------------------------------------------------
+
+    //QueryParam: Um eine Liste von Reden zu filtern
+    //PathParam: Um eine bestimmte Rede mit ihrer ID zu rufen
+
     /**
      * Alle Reden. Optional filtern nach Abgeordnetem, Wahlperiode und Text.
      */
@@ -134,6 +156,15 @@ public class RESTHandler {
             },
             responses = @OpenApiResponse(status = "200", content = @OpenApiContent(from = SpeechImpl[].class))
     )
+
+    /**
+     * Alle Reden (leere Abfrage = alles).
+     */
+    private List<Speech> loadSpeeches() {
+        return service.getSpeeches(new Document(), new Document(), new Document());
+    }
+
+
     public void getSpeeches(Context ctx) {
         String speakerId = ctx.queryParam("speakerId");
         String text = ctx.queryParam("q");
@@ -157,7 +188,7 @@ public class RESTHandler {
     }
 
     /**
-     * Eine Rede über ihre ID.
+     * Eine Rede
      */
     @OpenApi(
             path = "/speeches/{id}",
@@ -180,23 +211,11 @@ public class RESTHandler {
         notFound(ctx, "Rede nicht gefunden");
     }
 
-    /**
-     * Holt alle Abgeordneten aus der Datenbank (leere Abfrage = alles).
-     */
-    private List<Speaker> loadSpeakers() {
-        return service.getSpeakers(new Document(), new Document(), new Document());
-    }
+
 
     /**
-     * Holt alle Reden aus der Datenbank (leere Abfrage = alles).
-     */
-    private List<Speech> loadSpeeches() {
-        return service.getSpeeches(new Document(), new Document(), new Document());
-    }
-
-    /**
-     * Liest die Wahlperiode aus der URL. Gibt null zurück, wenn sie fehlt.
-     * Wenn es keine Zahl ist, kommt der Fehler 400.
+     * Liest die Wahlperiode aus der URL. Gibt null zurück wenn sie fehlt.
+     * Wenn es keine Zahl ist kommt der Fehler 400.
      */
     private Integer readPeriod(Context ctx) {
         String text = ctx.queryParam("period");
@@ -211,7 +230,7 @@ public class RESTHandler {
     }
 
     /**
-     * Prüft, ob ein Text einen Suchbegriff enthält (Groß- und Kleinschreibung egal).
+     * Prüft, ob ein Text einen Suchbegriff enthält (Groß und Kleinschreibung egal).
      */
     private boolean contains(String text, String part) {
         return text != null && text.toLowerCase().contains(part.toLowerCase());
